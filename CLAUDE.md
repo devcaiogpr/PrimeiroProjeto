@@ -17,9 +17,10 @@ Vue, Docker, Git moderno, DevOps, arquitetura de APIs.
 ## Stack
 - Backend: Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono), Alembic, SQLite, Pytest, Ruff, uv
 - Frontend: Vue 3 (Composition API, `<script setup>`), Vite, Vue Router, `fetch`. JavaScript puro (sem TypeScript por ora), sem Pinia por ora
-- Portas: API 8000, front 5173. CORS libera apenas http://localhost:5173
+- Portas: API 8000, front 5173. CORS libera apenas http://localhost:5173 e http://127.0.0.1:5173
 
 ## Estrutura (monorepo)
+Estrutura alvo; cada pasta nasce no passo em que é usada.
 ```
 backend/
   app/
@@ -34,9 +35,10 @@ backend/
   alembic/
   tests/
   pyproject.toml
+  .env.example       # .env local fica em backend/ (fora do Git)
 frontend/            # criado na Fase 2 com create-vue
+  .env.example
 CLAUDE.md
-.env.example
 ```
 
 ## Modelo de dados — tabela `usuario`
@@ -65,12 +67,14 @@ confirmação de exclusão (tela ou modal, decidir na Fase 2).
 - Nomes de domínio em português (`usuario`, `login`, `senha`); infraestrutura e termos técnicos em inglês.
 - Schemas de resposta NUNCA incluem senha nem hash.
 - Models via `Mapped[...]` / `mapped_column`. Sessão por request com `Depends(get_db)`.
+- Nos endpoints, declarar dependências como `Annotated[Session, Depends(get_db)]` (evita o B008 do Ruff).
 - Schema do banco só muda por migration Alembic (nada de `create_all`). No `env.py`, usar `render_as_batch=True` (SQLite).
 - Configuração por `.env` (commitar só `.env.example`). Arquivo `.db` fora do Git.
 - Testes: pytest + TestClient com banco isolado via override de `get_db`. Cobrir sucesso e erros de cada endpoint.
-- Git: branch por fase (`fase-1-backend`...), Conventional Commits, merge via PR na `main`.
+- Git: branch principal = `main`. Branch por fase (`fase-1-backend`...), Conventional Commits, merge via PR na `main`.
 
 ## Comandos (atualizar conforme criarmos)
+Sempre executados a partir de `backend/`.
 ```
 cd backend
 uv sync
