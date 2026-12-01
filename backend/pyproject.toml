@@ -4,8 +4,10 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi[standard]>=0.165.0",
     "pydantic-settings>=2.16.3",
+    "sqlalchemy>=2.1.9",
 ]
 
 [dependency-groups]
@@ -21,6 +23,14 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+# a pasta backend/alembic/ (migrations) faria o ruff tratar o pacote alembic como local
+known-third-party = ["alembic"]
+
+[tool.ruff.lint.per-file-ignores]
+# código gerado pelo Alembic (autogenerate)
+"alembic/versions/*" = ["UP", "I", "E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
