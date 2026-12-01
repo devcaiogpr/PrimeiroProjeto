@@ -7,11 +7,11 @@ Vue, Docker, Git moderno, DevOps, arquitetura de APIs.
 
 ## Modo de trabalho (importante)
 - Antes de cada fase, proponha um plano (plan mode) e espere aprovação.
-- Passos pequenos, um tema por vez. Um commit lógico por passo (só quando eu pedir o commit).
+- Passos pequenos, um tema por vez. Entregue cada passo pronto para um commit lógico; quem commita sou eu.
 - Ao fim de cada passo: explique em até ~10 linhas o que foi feito e por quê. Quando houver paralelo
   com PHP 5 / AJAX / Apache, cite o paralelo.
 - Se discordar de uma decisão ou enxergar risco, diga ANTES de implementar.
-- Peça confirmação antes de: git push, apagar arquivos/pastas, dropar banco, instalar algo global.
+- Peça confirmação antes de: apagar arquivos/pastas, dropar banco, instalar algo global.
 - Rode testes e lint antes de dizer que um passo terminou e mostre o resultado.
 
 ## Stack
@@ -71,7 +71,18 @@ confirmação de exclusão (tela ou modal, decidir na Fase 2).
 - Schema do banco só muda por migration Alembic (nada de `create_all`). No `env.py`, usar `render_as_batch=True` (SQLite).
 - Configuração por `.env` (commitar só `.env.example`). Arquivo `.db` fora do Git.
 - Testes: pytest + TestClient com banco isolado via override de `get_db`. Cobrir sucesso e erros de cada endpoint.
-- Git: branch principal = `main`. Branch por fase (`fase-1-backend`...), Conventional Commits, merge via PR na `main`.
+
+## Git (controlado por mim)
+- Eu crio e troco de branch, faço add, commit e push manualmente. A branch ativa é a branch de trabalho:
+  edite os arquivos nela e nunca troque de branch.
+- Se a branch ativa for `main`, pare e me avise antes de editar qualquer arquivo.
+- Só use git para leitura: `git status`, `git diff`, `git log`, `git show`.
+  Nunca execute comandos que alterem estado (add, commit, push, pull, switch, checkout, branch, merge,
+  rebase, reset, stash, restore, clean, tag).
+- Ao fim de cada passo, diga quais arquivos mudaram e sugira a mensagem de commit
+  (Conventional Commits, em português) para eu usar. Não execute o commit.
+- Convenções do repositório (para quando eu fizer): branch principal `main`, uma branch por fase
+  (`fase-N-nome`), Conventional Commits, merge via PR na `main`.
 
 ## Comandos (atualizar conforme criarmos)
 Sempre executados a partir de `backend/`.
