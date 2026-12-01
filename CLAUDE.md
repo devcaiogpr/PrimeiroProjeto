@@ -71,6 +71,14 @@ confirmação de exclusão (tela ou modal, decidir na Fase 2).
 - Schema do banco só muda por migration Alembic (nada de `create_all`). No `env.py`, usar `render_as_batch=True` (SQLite).
 - Configuração por `.env` (commitar só `.env.example`). Arquivo `.db` fora do Git.
 - Testes: pytest + TestClient com banco isolado via override de `get_db`. Cobrir sucesso e erros de cada endpoint.
+- Testes de banco usam a fixture `db_session` (SQLite em memória, `StaticPool`, um banco por teste) e o schema
+  vem das migrations (`command.upgrade` com conexão injetada no `env.py`), nunca de `create_all`.
+- Datas: colunas de data/hora usam `app.db.types.UTCDateTime`. O SQLite não guarda fuso: o TypeDecorator
+  converte para UTC na escrita (recusa datetime sem fuso) e devolve datetime com `tzinfo=UTC` na leitura.
+  Valor "agora": `app.db.types.utcnow()`. Na migration, o tipo fica como `sa.DateTime(timezone=True)`
+  (o autogenerate gera `app.db.types.UTCDateTime`, que precisa ser trocado à mão).
+- `DATABASE_URL`: caminho SQLite relativo é resolvido a partir de `backend/` (ex.: `sqlite:///app.db`).
+  Absoluto no Windows: `sqlite:///C:/pasta/app.db`. A URL vem de `settings`, nunca do `alembic.ini`.
 
 ## Git (controlado por mim)
 - Eu crio e troco de branch, faço add, commit e push manualmente. A branch ativa é a branch de trabalho:
@@ -92,9 +100,18 @@ uv sync
 uv run fastapi dev app/main.py     # API em :8000, docs em /docs
 uv run pytest
 uv run ruff check . && uv run ruff format .
-uv run alembic upgrade head
+uv run alembic upgrade head                                  # aplica migrations
+uv run alembic revision --autogenerate -m "descricao"        # nova migration (revisar à mão!)
+uv run alembic downgrade -1                                  # desfaz a última (base = desfaz todas)
+uv run alembic check                                         # models x banco sem diferenças?
+uv run alembic current ; uv run alembic history              # revisão atual / histórico
+uv run alembic upgrade head --sql                            # só mostra o SQL (offline)
 ```
+Para testar migrations sem tocar no `app.db` (PowerShell):
+`$env:DATABASE_URL = "sqlite:///C:/caminho/temp.db"; uv run alembic upgrade head`
 
 ## Limitações conhecidas (intencionais, Fase 1)
 - /auth/login não emite token; as rotas de CRUD ficam abertas. Temporário: autenticação real (JWT) entra depois.
 - Banco vazio = ninguém loga. O primeiro usuário vem de um script de seed (`app/scripts/seed.py`).
+- O `UNIQUE` de `login` no SQLite diferencia maiúsculas (`Caio` ≠ `caio`). O login deve ser normalizado
+  (minúsculas e sem espaços nas pontas) no service do passo 3, antes de gravar e antes de comparar no login.
