@@ -15,7 +15,8 @@ Vue, Docker, Git moderno, DevOps, arquitetura de APIs.
 - Rode testes e lint antes de dizer que um passo terminou e mostre o resultado.
 
 ## Stack
-- Backend: Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono), Alembic, SQLite, Pytest, Ruff, uv
+- Backend: Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono), Alembic, SQLite, Pytest, Ruff, uv,
+  pwdlib[argon2] (hash de senha; passlib não é usado)
 - Frontend: Vue 3 (Composition API, `<script setup>`), Vite, Vue Router, `fetch`. JavaScript puro (sem TypeScript por ora), sem Pinia por ora
 - Portas: API 8000, front 5173. CORS libera apenas http://localhost:5173 e http://127.0.0.1:5173
 
@@ -77,6 +78,15 @@ confirmação de exclusão (tela ou modal, decidir na Fase 2).
   converte para UTC na escrita (recusa datetime sem fuso) e devolve datetime com `tzinfo=UTC` na leitura.
   Valor "agora": `app.db.types.utcnow()`. Na migration, o tipo fica como `sa.DateTime(timezone=True)`
   (o autogenerate gera `app.db.types.UTCDateTime`, que precisa ser trocado à mão).
+- Login: normalizado no schema por `app.schemas.normalizar_login` (strip + minúsculas), fonte ÚNICA da
+  regra. Services e seed recebem objetos de schema, nunca strings cruas. Formato: 3 a 60 caracteres,
+  `^[a-z0-9._-]+$`.
+- Senha: 8 a 128 caracteres, SEM strip e sem regras de composição. No `UsuarioUpdate`, senha ausente ou
+  `""` vira `None` (= mantém). No `LoginRequest` a senha só exige 1 a 128 e o login é apenas normalizado,
+  sem checar formato (login inexistente e malformado devem dar a mesma resposta).
+  Schemas de entrada usam `extra="forbid"`, `hide_input_in_errors=True` e senha com `repr=False`.
+- Hash de senha: só via `app.services.seguranca` (`hash_senha`, `verificar_senha`, `precisa_rehash`),
+  Argon2id com os parâmetros padrão da pwdlib. `verificar_senha` devolve False para hash inválido.
 - `DATABASE_URL`: caminho SQLite relativo é resolvido a partir de `backend/` (ex.: `sqlite:///app.db`).
   Absoluto no Windows: `sqlite:///C:/pasta/app.db`. A URL vem de `settings`, nunca do `alembic.ini`.
 
@@ -113,5 +123,9 @@ Para testar migrations sem tocar no `app.db` (PowerShell):
 ## Limitações conhecidas (intencionais, Fase 1)
 - /auth/login não emite token; as rotas de CRUD ficam abertas. Temporário: autenticação real (JWT) entra depois.
 - Banco vazio = ninguém loga. O primeiro usuário vem de um script de seed (`app/scripts/seed.py`).
-- O `UNIQUE` de `login` no SQLite diferencia maiúsculas (`Caio` ≠ `caio`). O login deve ser normalizado
-  (minúsculas e sem espaços nas pontas) no service do passo 3, antes de gravar e antes de comparar no login.
+
+## Pendências para o passo 4 (/auth/login)
+- Quando o login não existir, gastar o mesmo tempo de hash: verificar a senha contra um hash fictício
+  (gerado uma vez), para o tempo de resposta não revelar quais logins existem.
+- Após login válido, chamar `precisa_rehash` e, se True, regravar o hash com `hash_senha`.
+- Conferir se o 422 do FastAPI devolve o campo `input` (com a senha) no corpo; se sim, tratar.
