@@ -64,6 +64,16 @@ CLAUDE.md
 Telas: /login, /usuarios (listagem + botão "Novo"), /usuarios/novo, /usuarios/:id/editar,
 confirmação de exclusão (tela ou modal, decidir na Fase 2).
 
+### Contrato de erros
+| Status | Corpo | Quando |
+|---|---|---|
+| 401 | `{"detail": "Login ou senha inválidos"}` | /auth/login: idêntico para login inexistente, malformado e senha errada |
+| 404 | `{"detail": "Usuário não encontrado"}` | id inexistente |
+| 409 | `{"detail": "Login já existe"}` | login (normalizado) já usado por outro usuário |
+| 422 | `{"detail": [{"type", "loc", "msg", ...}]}` | formato padrão do FastAPI, SEM o campo `input` (handler em `main.py`) |
+
+A listagem `GET /usuarios` ordena por `lower(nome)` e depois por `login`.
+
 ## Convenções
 - Nomes de domínio em português (`usuario`, `login`, `senha`); infraestrutura e termos técnicos em inglês.
 - Schemas de resposta NUNCA incluem senha nem hash.
@@ -71,7 +81,17 @@ confirmação de exclusão (tela ou modal, decidir na Fase 2).
 - Nos endpoints, declarar dependências como `Annotated[Session, Depends(get_db)]` (evita o B008 do Ruff).
 - Schema do banco só muda por migration Alembic (nada de `create_all`). No `env.py`, usar `render_as_batch=True` (SQLite).
 - Configuração por `.env` (commitar só `.env.example`). Arquivo `.db` fora do Git.
-- Testes: pytest + TestClient com banco isolado via override de `get_db`. Cobrir sucesso e erros de cada endpoint.
+- Camadas: services (`app/services/`) recebem a `Session` e objetos de schema, levantam exceções de
+  domínio (`app/services/erros.py`) e NUNCA importam FastAPI. Routers são finos: chamam o service e
+  traduzem a exceção em `HTTPException` com `raise ... from None` (B904).
+- Unicidade do login garantida pelo UNIQUE do banco: `IntegrityError` no commit → rollback →
+  `LoginJaExisteError`. Sem SELECT prévio (evita race condition).
+- Endpoints síncronos (`def`, não `async def`): Session do SQLAlchemy e Argon2 são bloqueantes, e o
+  FastAPI roda `def` num threadpool sem travar o event loop.
+- `/auth/login`: login inexistente verifica a senha contra um hash fictício (mesmo custo de tempo);
+  após login válido, `precisa_rehash` True regrava o hash.
+- Testes: pytest + TestClient. A fixture `client` sobrescreve `get_db` com a `db_session` do teste
+  (e remove o override ao final). Cobrir sucesso e erros de cada endpoint.
 - Testes de banco usam a fixture `db_session` (SQLite em memória, `StaticPool`, um banco por teste) e o schema
   vem das migrations (`command.upgrade` com conexão injetada no `env.py`), nunca de `create_all`.
 - Datas: colunas de data/hora usam `app.db.types.UTCDateTime`. O SQLite não guarda fuso: o TypeDecorator
@@ -123,9 +143,7 @@ Para testar migrations sem tocar no `app.db` (PowerShell):
 ## Limitações conhecidas (intencionais, Fase 1)
 - /auth/login não emite token; as rotas de CRUD ficam abertas. Temporário: autenticação real (JWT) entra depois.
 - Banco vazio = ninguém loga. O primeiro usuário vem de um script de seed (`app/scripts/seed.py`).
-
-## Pendências para o passo 4 (/auth/login)
-- Quando o login não existir, gastar o mesmo tempo de hash: verificar a senha contra um hash fictício
-  (gerado uma vez), para o tempo de resposta não revelar quais logins existem.
-- Após login válido, chamar `precisa_rehash` e, se True, regravar o hash com `hash_senha`.
-- Conferir se o 422 do FastAPI devolve o campo `input` (com a senha) no corpo; se sim, tratar.
+- Sem rate limit nem bloqueio por tentativas no /auth/login (força bruta possível).
+- Sem paginação em `GET /usuarios`.
+- Ordenação da listagem: `lower()` do SQLite só trata ASCII, então nomes com acento ficam fora de ordem
+  (ex.: "Álvaro" depois de "Zé").
