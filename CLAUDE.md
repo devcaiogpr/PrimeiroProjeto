@@ -18,7 +18,10 @@ Vue, Docker, Git moderno, DevOps, arquitetura de APIs.
 - Backend: Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono), Alembic, SQLite, Pytest, Ruff, uv,
   pwdlib[argon2] (hash de senha; passlib não é usado)
 - Frontend: Vue 3 (Composition API, `<script setup>`), Vite, Vue Router, `fetch`. JavaScript puro (sem TypeScript por ora), sem Pinia por ora
-- Portas: API 8000, front 5173. CORS libera apenas http://localhost:5173 e http://127.0.0.1:5173
+- Portas: API 8000, front 5173 (Vite com `strictPort: true`: se a 5173 estiver ocupada, falha em vez de
+  subir em outra porta).
+- CORS: o backend libera as duas origens do front, http://localhost:5173 e http://127.0.0.1:5173
+  (lista em `CORS_ORIGINS`, ver `backend/.env.example`); qualquer outra origem é recusada.
 
 ## Estrutura (monorepo)
 Estrutura alvo; cada pasta nasce no passo em que é usada.
@@ -37,8 +40,19 @@ backend/
   tests/
   pyproject.toml
   .env.example       # .env local fica em backend/ (fora do Git)
-frontend/            # criado na Fase 2 com create-vue
-  .env.example
+frontend/            # Vue 3 + Vite (create-vue); detalhes em frontend/CLAUDE.md
+  src/
+    main.js          # cria o app Vue e instala o router
+    App.vue          # cabeçalho + <RouterView />
+    config.js        # API_URL (lê VITE_API_URL)
+    router/index.js  # rotas
+    views/           # uma view por tela
+    __tests__/       # Vitest
+  index.html
+  vite.config.js     # porta 5173 (strictPort), alias @ -> src
+  package.json
+  .env.example       # .env / .env.local ficam em frontend/ (fora do Git)
+  CLAUDE.md
 CLAUDE.md
 ```
 
@@ -123,6 +137,7 @@ A listagem `GET /usuarios` ordena por `lower(nome)` e depois por `login`.
   (`fase-N-nome`), Conventional Commits, merge via PR na `main`.
 
 ## Comandos (atualizar conforme criarmos)
+### Backend
 Sempre executados a partir de `backend/`.
 ```
 cd backend
@@ -139,6 +154,18 @@ uv run alembic upgrade head --sql                            # só mostra o SQL 
 ```
 Para testar migrations sem tocar no `app.db` (PowerShell):
 `$env:DATABASE_URL = "sqlite:///C:/caminho/temp.db"; uv run alembic upgrade head`
+
+### Frontend
+Sempre executados a partir de `frontend/`.
+```
+cd frontend
+npm install
+npm run dev                  # front em :5173 (falha se a porta estiver ocupada)
+npm run test:unit -- --run   # Vitest uma vez (sem --run fica em watch)
+npm run lint                 # Oxlint + ESLint (com --fix)
+npm run format               # Prettier em src/
+npm run build                # gera dist/
+```
 
 ## Limitações conhecidas (intencionais, Fase 1)
 - /auth/login não emite token; as rotas de CRUD ficam abertas. Temporário: autenticação real (JWT) entra depois.
